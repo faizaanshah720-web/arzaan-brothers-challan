@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: arzaan-brothers-challan
+    runtime: python
+    region: singapore
+    plan: starter
+    buildCommand: "python -m compileall -q sync-server.py"
+    startCommand: "python sync-server.py"
+    healthCheckPath: /api/health
+    disk:
+      name: challan-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: CHALLAN_DATA_DIR
+        value: /var/data
+      - key: CHALLAN_SECURE_COOKIE
+        value: "true"
+      - key: CHALLAN_USER
+        sync: false
+      - key: CHALLAN_PASSWORD
+        sync: false
