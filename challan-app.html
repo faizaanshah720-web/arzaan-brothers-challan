@@ -1530,10 +1530,11 @@ var AUTH_LOGOUT_ENDPOINT = 'https://eyxfuehmvjrhucqloneq.supabase.co/functions/v
         return res.json();
       }).then(function(result){
         try {
-          localStorage.setItem(AUTH_KEY, JSON.stringify({
-            user: result.user,
-            at: Date.now()
-          }));
+         localStorage.setItem(AUTH_KEY, JSON.stringify({
+  user: result.user,
+  token: result.token,
+  at: Date.now()
+}));
         } catch (err) {}
         authError('');
         var cp = $('#authPass');
