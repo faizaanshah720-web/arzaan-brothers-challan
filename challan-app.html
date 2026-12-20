@@ -1184,23 +1184,38 @@ var AUTH_LOGOUT_ENDPOINT = 'https://eyxfuehmvjrhucqloneq.supabase.co/functions/v
     document.addEventListener('visibilitychange', function(){ if (!document.hidden) scheduleSync(150); });
     setInterval(function(){ if (!document.hidden) scheduleSync(0); }, SYNC_EVERY_MS);
     scheduleSync(600);
+ function syncRequest(options){
+  var opts = options || {};
+  var session = null;
+
+  try {
+    session = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+  } catch (err) {}
+
+  opts.cache = 'no-store';
+  opts.credentials = 'omit';
+  opts.headers = Object.assign({}, opts.headers || {}, {
+    'content-type': 'application/json'
+  });
+
+  if (session && session.token) {
+    opts.headers.Authorization = 'Bearer ' + session.token;
   }
-  function syncRequest(options){
-    var opts = options || {};
-    opts.cache = 'no-store';
-    opts.credentials = 'same-origin';
-    opts.headers = syncRequest.headers;
-    if (!window.AbortController) return fetch(SYNC_ENDPOINT, opts);
-    var ctrl = new AbortController();
-    var timer = setTimeout(function(){ ctrl.abort(); }, 15000);
-    opts.signal = ctrl.signal;
-    return fetch(SYNC_ENDPOINT, opts).then(function(res){
-      clearTimeout(timer);
-      return res;
-    }, function(err){
-      clearTimeout(timer);
-      throw err;
-    });
+
+  if (!window.AbortController) return fetch(SYNC_ENDPOINT, opts);
+
+  var ctrl = new AbortController();
+  var timer = setTimeout(function(){ ctrl.abort(); }, 15000);
+  opts.signal = ctrl.signal;
+
+  return fetch(SYNC_ENDPOINT, opts).then(function(res){
+    clearTimeout(timer);
+    return res;
+  }, function(err){
+    clearTimeout(timer);
+    throw err;
+  });
+}
   }
   syncRequest.headers = {};
 
