@@ -1283,46 +1283,63 @@ var AUTH_LOGOUT_ENDPOINT = 'https://eyxfuehmvjrhucqloneq.supabase.co/functions/v
       }
     });
     return changed;
-  }
-
   function pushLocal(remoteMap){
-    var jobs = [];
-    db.challans.forEach(function(c){
-      var stamp = syncStamp(c.updatedAt) || syncStamp(c.createdAt) || new Date().toISOString();
-      c.updatedAt = stamp;
-      if (!remoteMap[c.id] || remoteMap[c.id] < stamp) {
-        jobs.push({ id: c.id, no: c.no || '', date: c.date || '', updatedAt: stamp, deleted: false, payload: c });
-      }
-    });
-    (db.tombs || []).forEach(function(t){
-      var stamp = syncStamp(t.updatedAt);
-      if (!stamp) return;
-      if (!remoteMap[t.id] || remoteMap[t.id] < stamp) {
-        jobs.push({ id: t.id, no: t.no || '', date: '', updatedAt: stamp, deleted: true, payload: {} });
-      }
-    });
-    if (!jobs.length) return Promise.resolve();
-    var next = 0, failure = null;
-    function worker(){
-      if (failure || next >= jobs.length) return Promise.resolve();
-      var job = jobs[next++];
-      var opts = {
-        method: 'PUT',
-        keepalive: true,
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(job)
-      };
-      return fetch(SYNC_ENDPOINT, opts).then(function(res){
-        if (!res.ok) throw new Error('PUT ' + res.status);
-        return res.json().catch(function(){ return null; });
-      }).catch(function(err){ failure = err; }).then(worker);
+  var jobs = [];
+  var session = null;
+
+  try {
+    session = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+  } catch (err) {}
+
+  db.challans.forEach(function(c){
+    var stamp = syncStamp(c.updatedAt) || syncStamp(c.createdAt) || new Date().toISOString();
+    c.updatedAt = stamp;
+    if (!remoteMap[c.id] || remoteMap[c.id] < stamp) {
+      jobs.push({ id: c.id, no: c.no || '', date: c.date || '', updatedAt: stamp, deleted: false, payload: c });
     }
-    var workers = [];
-    for (var w = 0; w < 3; w++) workers.push(worker());
-    return Promise.all(workers).then(function(){ if (failure) throw failure; });
+  });
+
+  (db.tombs || []).forEach(function(t){
+    var stamp = syncStamp(t.updatedAt);
+    if (!stamp) return;
+    if (!remoteMap[t.id] || remoteMap[t.id] < stamp) {
+      jobs.push({ id: t.id, no: t.no || '', date: '', updatedAt: stamp, deleted: true, payload: {} });
+    }
+  });
+
+  if (!jobs.length) return Promise.resolve();
+
+  var next = 0, failure = null;
+
+  function worker(){
+    if (failure || next >= jobs.length) return Promise.resolve();
+
+    var job = jobs[next++];
+
+    return fetch(SYNC_ENDPOINT, {
+      method: 'PUT',
+      keepalive: true,
+      credentials: 'omit',
+      headers: {
+        'content-type': 'application/json',
+        'Authorization': 'Bearer ' + (session && session.token || '')
+      },
+      body: JSON.stringify(job)
+    }).then(function(res){
+      if (!res.ok) throw new Error('PUT ' + res.status);
+      return res.json().catch(function(){ return null; });
+    }).catch(function(err){
+      failure = err;
+    }).then(worker);
   }
 
+  var workers = [];
+  for (var w = 0; w < 3; w++) workers.push(worker());
+
+  return Promise.all(workers).then(function(){
+    if (failure) throw failure;
+  });
+}
   function mergeRemoteParties(items, remoteMap){
     var changed = false;
     var parties = db.settings.parties || (db.settings.parties = []);
@@ -1386,48 +1403,56 @@ var AUTH_LOGOUT_ENDPOINT = 'https://eyxfuehmvjrhucqloneq.supabase.co/functions/v
     return changed;
   }
 
-  function pushLocalParties(remoteMap){
-    var jobs = [];
-    var changed = false;
-    var now = new Date().toISOString();
-    (db.settings.parties || []).forEach(function(p){
-      if (!p || typeof p.id !== 'string' || !p.id) return;
-      var stamp = syncStamp(p.updatedAt);
-      if (!stamp) { stamp = now; p.updatedAt = stamp; changed = true; }
-      if (!remoteMap[p.id] || remoteMap[p.id] < stamp) {
-        jobs.push({ id: p.id, updatedAt: stamp, deleted: false, payload: p });
-      }
-    });
-    (db.settings.partyTombs || []).forEach(function(t){
-      var stamp = syncStamp(t.updatedAt);
-      if (t && typeof t.id === 'string' && stamp &&
-          (!remoteMap[t.id] || remoteMap[t.id] < stamp)) {
-        jobs.push({ id: t.id, updatedAt: stamp, deleted: true, payload: {} });
-      }
-    });
-    if (changed) persist();
-    return jobs.reduce(function(chain, job){
-      return chain.then(function(){
-        return fetch(SYNC_PARTIES_ENDPOINT, {
-          method: 'PUT',
-          keepalive: true,
-          credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(job)
-        }).then(function(res){
-          if (!res.ok) throw new Error('PUT party ' + res.status);
-        });
-      });
-    }, Promise.resolve());
-  }
+function pushLocalParties(remoteMap){
+  var jobs = [];
+  var changed = false;
+  var now = new Date().toISOString();
+  var session = null;
 
-  function syncAll(){
-    if (syncBusy) { syncAgain = true; return; }
-    if (SYNC_LOCAL || !cloudAvailable) { setSyncChip('error', 'Local only'); return; }
-    if (document.body.classList.contains('locked') || !currentSession()) {
-      setSyncChip('', '');
-      return;
+  try {
+    session = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+  } catch (err) {}
+
+  (db.settings.parties || []).forEach(function(p){
+    if (!p || typeof p.id !== 'string' || !p.id) return;
+    var stamp = syncStamp(p.updatedAt);
+    if (!stamp) {
+      stamp = now;
+      p.updatedAt = stamp;
+      changed = true;
     }
+    if (!remoteMap[p.id] || remoteMap[p.id] < stamp) {
+      jobs.push({ id: p.id, updatedAt: stamp, deleted: false, payload: p });
+    }
+  });
+
+  (db.settings.partyTombs || []).forEach(function(t){
+    var stamp = syncStamp(t.updatedAt);
+    if (t && typeof t.id === 'string' && stamp &&
+        (!remoteMap[t.id] || remoteMap[t.id] < stamp)) {
+      jobs.push({ id: t.id, updatedAt: stamp, deleted: true, payload: {} });
+    }
+  });
+
+  if (changed) persist();
+
+  return jobs.reduce(function(chain, job){
+    return chain.then(function(){
+      return fetch(SYNC_PARTIES_ENDPOINT, {
+        method: 'PUT',
+        keepalive: true,
+        credentials: 'omit',
+        headers: {
+          'content-type': 'application/json',
+          'Authorization': 'Bearer ' + (session && session.token || '')
+        },
+        body: JSON.stringify(job)
+      }).then(function(res){
+        if (!res.ok) throw new Error('PUT party ' + res.status);
+      });
+    });
+  }, Promise.resolve());
+}
     if (navigator.onLine === false) { setSyncChip('error', 'Offline'); return; }
     syncBusy = true;
     setSyncChip('busy', 'Syncing…');
