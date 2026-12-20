@@ -1,20 +1,25 @@
-# Arzaan Brothers Challan App — Cloud deployment package
+# Arzaan Brothers Challan App — Supabase + Render
 
-This package is prepared for Render with HTTPS, a persistent disk for the SQLite database, and environment-based login credentials.
+This package uses Supabase PostgreSQL for shared cloud data and Render's free web service for the app server. It does not include your database password or app login password.
 
-## Important
-- This is a deployment-ready package, **not yet a live website**.
-- A Render account and your authorization are required to publish it.
-- The included Render configuration uses a paid Starter web service and a 1 GB persistent disk so challan records survive restarts/redeploys. Confirm current pricing in Render before creating the service.
-- Do not upload your local `server-credentials.json`, `LOGIN-DETAILS.txt`, or local SQLite database to a public Git repository.
+## Before deploying
+- Your Supabase project must contain `public.challans` and `public.parties` with the columns created in the setup SQL.
+- Use the Supabase **Session pooler** connection URI. Do not use the direct IPv6 connection.
+- Keep the complete connection URI private. Never put it in HTML, GitHub, or chat.
+- Render free web services may sleep when idle and have usage limits. Supabase Free also has quotas; keep independent backups.
 
 ## Deploy
-1. Create/sign in to Render and connect a GitHub account.
-2. Create a **private** GitHub repository and upload the contents of this folder.
-3. In Render choose **New → Blueprint**, connect that private repository, and apply `render.yaml`.
-4. When prompted, set `CHALLAN_USER` and a strong unique `CHALLAN_PASSWORD` (at least 16 characters). Do not share these in chat.
-5. Wait for deployment. Open the generated `https://...onrender.com` address and sign in.
-6. Test creating a sample challan, then sign in from another device/browser and confirm it syncs.
+1. Create a private GitHub repository and upload the *contents* of this folder.
+2. In Render, choose **New → Blueprint**, connect the private repository, and apply `render.yaml`.
+3. In Render's environment-variable prompt, enter:
+   - `DATABASE_URL`: your Supabase Session pooler URI, with your database password inserted locally.
+   - `CHALLAN_USER`: the username you want to use to sign in to the challan app.
+   - `CHALLAN_PASSWORD`: a strong app login password (different from the Supabase database password).
+4. Wait for deployment. Open the Render URL and sign in with `CHALLAN_USER` and `CHALLAN_PASSWORD`.
+5. Check `/api/health` on the Render URL. It should report `ok: true` and `database: connected`.
+6. Create a test challan, then open the app on another device and verify that the same data appears.
 
-## Existing data
-This cloud package intentionally does not include the local database or login files. Before moving real challans, export/backup them from the current app and keep a separate copy. Import/migration should be tested before using the cloud app as the only copy.
+## Security
+- `DATABASE_URL` is a server-side secret. Do not commit it to GitHub or place it in browser-side HTML.
+- The browser never receives database credentials.
+- Keep independent exports/backups of important challan records.
