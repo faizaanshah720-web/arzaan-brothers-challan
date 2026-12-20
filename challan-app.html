@@ -1132,11 +1132,11 @@
   }
 
   /* ---------- cloud sync ---------- */
-  var SYNC_ENDPOINT = '/functions/v1/app/api/challans';
-  var SYNC_PARTIES_ENDPOINT = '/functions/v1/app/api/parties';
-  var AUTH_SESSION_ENDPOINT = '/api/auth/session';
-  var AUTH_LOGIN_ENDPOINT = '/api/auth/login';
-  var AUTH_LOGOUT_ENDPOINT = '/api/auth/logout';
+  var SYNC_ENDPOINT = 'https://eyxfuehmvjrhucqloneq.supabase.co/functions/v1/challan-sync/api/challans';
+var SYNC_PARTIES_ENDPOINT = 'https://eyxfuehmvjrhucqloneq.supabase.co/functions/v1/challan-sync/api/parties';
+var AUTH_SESSION_ENDPOINT = 'https://eyxfuehmvjrhucqloneq.supabase.co/functions/v1/challan-sync/api/auth/session';
+var AUTH_LOGIN_ENDPOINT = 'https://eyxfuehmvjrhucqloneq.supabase.co/functions/v1/challan-sync/api/auth/login';
+var AUTH_LOGOUT_ENDPOINT = 'https://eyxfuehmvjrhucqloneq.supabase.co/functions/v1/challan-sync/api/auth/logout';
   var SYNC_EVERY_MS = 45000;
   var SYNC_LOCAL = !/^https?:$/.test(location.protocol);
   var cloudAvailable = false;
